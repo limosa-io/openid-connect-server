@@ -1,5 +1,5 @@
-![](https://github.com/arietimmerman/openid-server/workflows/CI/badge.svg)
-![](https://img.shields.io/badge/license-AGPL--3.0-green)
+![](https://github.com/limosa-io/openid-connect-server/workflows/CI/badge.svg)
+[![LGPL-3.0-only](https://img.shields.io/badge/license-LGPL--3.0--only-green)](LICENSE.md)
 [![Latest Stable Version](https://poser.pugx.org/nl.idaas/openid-server/v/stable)](https://packagist.org/packages/nl.idaas/openid-server)
 [![Total Downloads](https://poser.pugx.org/nl.idaas/openid-server/downloads)](https://packagist.org/packages/nl.idaas/openid-server)
 
@@ -23,7 +23,7 @@ composer require nl.idaas/openid-server
 
 ## Example
 
-This example implements show how to implement an authorization server with support for an authorization grant, including OpenID Connect support.
+Enable the OpenID Connect authorization code and refresh grants on the same server.
 
 ~~~.php
 // Init our repositories
@@ -32,7 +32,7 @@ $authCodeRepository = new AuthCodeRepository(); // instance of AuthCodeRepositor
 $refreshTokenRepository = new RefreshTokenRepository(); // instance of RefreshTokenRepositoryInterface
 
 // Specific to this module
-$clientRepository = new ClientRepository(); // instance of \Idaas\OpenID\Repositories\ClientRepositoryInterface
+$clientRepository = new ClientRepository(); // instance of \League\OAuth2\Server\Repositories\ClientRepositoryInterface
 $accessTokenRepository = new AccessTokenRepository(); // instance of \Idaas\OpenID\Repositories\AccessTokenRepositoryInterface
 $claimRepository = new ClaimRepository(); // instance of ClaimRepositoryInterface
 
@@ -46,7 +46,8 @@ $server = new \League\OAuth2\Server\AuthorizationServer(
     $accessTokenRepository,
     $scopeRepository,
     $privateKey,
-    $encryptionKey
+    $encryptionKey,
+    new \Idaas\OpenID\ResponseTypes\BearerTokenResponse()
 );
 
 // OpenID Connect Authorization Code Grant
@@ -66,8 +67,35 @@ $server->enableGrantType(
     $grant,
     new \DateInterval('PT1H') // access tokens will expire after 1 hour
 );
+
+$refresh = new \Idaas\OpenID\Grant\RefreshTokenGrant($refreshTokenRepository, $claimRepository);
+$refresh->setRefreshTokenTTL(new \DateInterval('P1M'));
+$server->enableGrantType($refresh, new \DateInterval('PT1H'));
 ~~~
+
+The sixth server argument enables ID token responses. Custom responses must expose
+public `setIdToken($idToken)` and `getAccessToken()` methods. The grant checks
+these before exchanging an authorization code.
+
+## Refreshing requested claims
+
+Register the grant above in place of League's refresh grant. Implement
+`Idaas\OpenID\Repositories\AccessTokenRepositoryInterface`. Store the explicit
+claims with each access token and return them as `ClaimEntityInterface` objects
+from `getAccessToken($id)->getClaims()`. Keep the original scopes and claims
+readable after access token expiry while a refresh token is still valid.
+
+Refresh copies only previously requested UserInfo claims, including their
+`essential` flags. Removing `openid` drops all explicit claims. When a scope
+is removed, claims mapped to it by `getClaimsByScope()` are dropped unless a
+remaining scope also grants them. Independently requested claims survive.
+UserInfo derives the other claims from the current scopes on each request.
+
+For application-specific restrictions, pass an implementation of
+`Idaas\OpenID\Grant\ClaimTransferPolicyInterface` as the third grant argument.
+Its `allows($claim, $token)` method can reject an eligible claim. It cannot
+add claims or restore removed scopes.
 
 ## Usages
 
-* [Laravel OpenID Connect Server](https://github.com/arietimmerman/laravel-openid-connect-server)
+* [Laravel OpenID Connect Server](https://github.com/limosa-io/laravel-openid-connect-server)
