@@ -52,6 +52,35 @@ class AuthCodeGrantTest extends TestCase
         $this->cryptStub = new CryptTraitStub();
     }
 
+    public static function newToken($client): AccessTokenEntity
+    {
+        $token = new AccessTokenEntity();
+        $token->setClient($client);
+        return $token;
+    }
+
+    public function testIncompatibleResponseFailsBeforeIssuance(): void
+    {
+        $grant = new AuthCodeGrant(
+            $this->createMock(AuthCodeRepositoryInterface::class),
+            $this->createMock(RefreshTokenRepositoryInterface::class),
+            $this->createMock(ClaimRepositoryInterface::class),
+            new Session(),
+            new DateInterval('PT10M'),
+            new DateInterval('PT10M')
+        );
+        $tokens = $this->createMock(AccessTokenRepositoryInterface::class);
+        $tokens->expects(self::never())->method('getNewToken');
+        $grant->setAccessTokenRepository($tokens);
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\Idaas\OpenID\ResponseTypes\BearerTokenResponse::class);
+        $grant->respondToAccessTokenRequest(
+            new ServerRequest('POST', '/'),
+            new \League\OAuth2\Server\ResponseTypes\BearerTokenResponse(),
+            new DateInterval('PT10M')
+        );
+    }
+
     public function testGetIdentifier()
     {
         $grant = new AuthCodeGrant(
@@ -550,7 +579,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
         $accessTokenRepositoryMock->method('storeClaims')->willReturnSelf();
 
@@ -575,6 +604,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'   => 'authorization_code',
                 'client_id'    => 'foo',
                 'redirect_uri' => 'http://foo/bar',
@@ -620,7 +650,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
         $refreshTokenRepositoryMock->method('getNewRefreshToken')->willReturn(new RefreshTokenEntity());
@@ -685,7 +715,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -753,7 +783,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -826,7 +856,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -854,6 +884,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('GET', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'    => 'authorization_code',
                 'client_id'     => 'foo',
                 'redirect_uri'  => 'http://foo/bar',
@@ -903,7 +934,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -931,6 +962,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('GET', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'    => 'authorization_code',
                 'client_id'     => 'foo',
                 'redirect_uri'  => 'http://foo/bar',
@@ -989,6 +1021,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('GET', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'client_id'  => 'foo',
                 'grant_type' => 'authorization_code',
                 'code'       => $this->cryptStub->doEncrypt(
@@ -1034,6 +1067,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'client_id'  => 'foo',
                 'grant_type' => 'authorization_code',
                 'redirect_uri' => 'http://bar/foo',
@@ -1233,6 +1267,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('GET' ,'/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'   => 'authorization_code',
                 'client_id'    => 'foo',
                 'redirect_uri' => 'http://foo/bar',
@@ -1302,6 +1337,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'   => 'authorization_code',
                 'client_id'    => 'foo',
                 'redirect_uri' => 'http://foo/bar',
@@ -1367,6 +1403,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'   => 'authorization_code',
                 'client_id'    => 'foo',
                 'redirect_uri' => 'http://foo/bar',
@@ -1401,7 +1438,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -1428,6 +1465,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'    => 'authorization_code',
                 'client_id'     => 'foo',
                 'redirect_uri'  => 'http://foo/bar',
@@ -1473,7 +1511,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -1500,6 +1538,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'    => 'authorization_code',
                 'client_id'     => 'foo',
                 'redirect_uri'  => 'http://foo/bar',
@@ -1545,7 +1584,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -1572,6 +1611,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'    => 'authorization_code',
                 'client_id'     => 'foo',
                 'redirect_uri'  => 'http://foo/bar',
@@ -1617,7 +1657,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -1644,6 +1684,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'    => 'authorization_code',
                 'client_id'     => 'foo',
                 'redirect_uri'  => 'http://foo/bar',
@@ -1689,7 +1730,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -1716,6 +1757,7 @@ class AuthCodeGrantTest extends TestCase
 
         $request = (new ServerRequest('POST', '/'))->withParsedBody(
             [
+                'client_secret' => 'bar',
                 'grant_type'   => 'authorization_code',
                 'client_id'    => 'foo',
                 'redirect_uri' => 'http://foo/bar',
@@ -1760,8 +1802,10 @@ class AuthCodeGrantTest extends TestCase
         $authCodeRepository = $this->getMockBuilder(AuthCodeRepositoryInterface::class)->getMock();
         $authCodeRepository->method('getNewAuthCode')->willReturn(new AuthCodeEntity());
 
-        $authCodeRepository->expects($this->at(0))->method('persistNewAuthCode')->willThrowException(UniqueTokenIdentifierConstraintViolationException::create());
-        $authCodeRepository->expects($this->at(1))->method('persistNewAuthCode');
+        $authCodeRepository->expects($this->exactly(2))->method('persistNewAuthCode')->willReturnOnConsecutiveCalls(
+            $this->throwException(UniqueTokenIdentifierConstraintViolationException::create()),
+            null
+        );
 
         $claimRepositoryMock = $this->getMockBuilder(ClaimRepositoryInterface::class)->getMock();
         $claimRepositoryMock->method('claimsRequestToEntities')->willReturn([new ClaimEntity('sub')]);
@@ -1860,13 +1904,15 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
         $refreshTokenRepositoryMock->method('getNewRefreshToken')->willReturn(new RefreshTokenEntity());
-        $refreshTokenRepositoryMock->expects($this->at(0))->method('persistNewRefreshToken')->willThrowException(UniqueTokenIdentifierConstraintViolationException::create());
-        $refreshTokenRepositoryMock->expects($this->at(1))->method('persistNewRefreshToken');
+        $refreshTokenRepositoryMock->expects($this->exactly(2))->method('persistNewRefreshToken')->willReturnOnConsecutiveCalls(
+            $this->throwException(UniqueTokenIdentifierConstraintViolationException::create()),
+            null
+        );
 
         $claimRepositoryMock = $this->getMockBuilder(ClaimRepositoryInterface::class)->getMock();
         $claimRepositoryMock->method('claimsRequestToEntities')->willReturn([new ClaimEntity('sub')]);
@@ -1932,7 +1978,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();
@@ -2006,7 +2052,7 @@ class AuthCodeGrantTest extends TestCase
         $scopeRepositoryMock->method('finalizeScopes')->willReturnArgument(0);
 
         $accessTokenRepositoryMock = $this->getMockBuilder(AccessTokenRepositoryInterface::class)->getMock();
-        $accessTokenRepositoryMock->method('getNewToken')->willReturn(new AccessTokenEntity());
+        $accessTokenRepositoryMock->method('getNewToken')->willReturnCallback([self::class, 'newToken']);
         $accessTokenRepositoryMock->method('persistNewAccessToken')->willReturnSelf();
 
         $refreshTokenRepositoryMock = $this->getMockBuilder(RefreshTokenRepositoryInterface::class)->getMock();

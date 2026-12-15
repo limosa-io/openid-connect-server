@@ -169,9 +169,13 @@ class AuthCodeGrant extends \League\OAuth2\Server\Grant\AuthCodeGrant
         ResponseTypeInterface $responseType,
         \DateInterval $accessTokenTTL
     ): ResponseTypeInterface {
-        /**
-         * @var BearerTokenResponse $result
-         */
+        if (!is_callable([$responseType, 'setIdToken']) || !is_callable([$responseType, 'getAccessToken'])) {
+            throw new LogicException(
+                'Pass new ' . BearerTokenResponse::class . '() as the sixth argument to AuthorizationServer '
+                . 'or provide a response with public setIdToken() and getAccessToken() methods.'
+            );
+        }
+
         $result = parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
 
         $encryptedAuthCode = $this->getRequestParameter('code', $request, null);
