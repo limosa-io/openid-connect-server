@@ -53,6 +53,19 @@ class IdToken
             ->withClaim('auth_time', $this->getAuthTime()->getTimestamp())
             ->withClaim('nonce', $this->getNonce());
 
+        if ($this->getAcr() !== null) {
+            $token = $token->withClaim('acr', $this->getAcr());
+        }
+
+        // amr is an array of strings (OpenID Connect Core 1.0, section 2)
+        if (!empty($this->getAmr())) {
+            $token = $token->withClaim('amr', array_values((array) $this->getAmr()));
+        }
+
+        if ($this->getAzp() !== null) {
+            $token = $token->withClaim('azp', $this->getAzp());
+        }
+
         foreach ($this->extra as $key => $value) {
             $token = $token->withClaim($key, $value);
         }
