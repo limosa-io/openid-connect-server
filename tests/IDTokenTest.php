@@ -35,6 +35,7 @@ class IDTokenTest extends TestCase
         $idToken->setNonce('nonce');
         $idToken->setAmr('amr');
         $idToken->setAcr('acr');
+        $idToken->setAzp('azp');
         $idToken->setIdentifier('identifier');
 
         $token = $idToken->convertToJWT($cryptKey)->toString();
@@ -59,5 +60,41 @@ class IDTokenTest extends TestCase
         $this->assertArrayHasKey('iat', $assoc);
         $this->assertArrayHasKey('auth_time', $assoc);
         $this->assertArrayHasKey('nonce', $assoc);
+        $this->assertSame('acr', $assoc['acr']);
+        $this->assertSame(['amr'], $assoc['amr']);
+        $this->assertSame('azp', $assoc['azp']);
+    }
+
+    /**
+     * @return array{0: array, 1: array} the header and the claims
+     */
+    private function convertAndDecode(IdToken $idToken): array
+    {
+        $idToken->setIssuer('issuer');
+        $idToken->setSubject('123');
+        $idToken->setAudience('audience');
+        $idToken->setExpiration(new \DateTimeImmutable('+1 hour'));
+        $idToken->setIdentifier('identifier');
+
+        $key = new CryptKey(
+            file_get_contents(__DIR__ . '/../vendor/league/oauth2-server/tests/Stubs/private.key'),
+            null,
+            false
+        );
+        [$header, $claims] = explode('.', $idToken->convertToJWT($key)->toString());
+
+        return array_map(
+            fn ($part) => json_decode(base64_decode(strtr($part, '-_', '+/')), true),
+            [$header, $claims]
+        );
+    }
+
+    public function testClaimsWithoutValueAreMissing(): void
+    {
+        [, $claims] = $this->convertAndDecode(new IdToken());
+
+        $this->assertArrayNotHasKey('acr', $claims);
+        $this->assertArrayNotHasKey('amr', $claims);
+        $this->assertArrayNotHasKey('azp', $claims);
     }
 }
