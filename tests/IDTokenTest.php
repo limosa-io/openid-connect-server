@@ -89,6 +89,15 @@ class IDTokenTest extends TestCase
         );
     }
 
+    public function testDatesAreWholeSeconds(): void
+    {
+        [, $claims] = $this->convertAndDecode(new IdToken());
+
+        $this->assertIsInt($claims['exp']);
+        $this->assertIsInt($claims['iat']);
+        $this->assertIsInt($claims['auth_time']);
+    }
+
     public function testClaimsWithoutValueAreMissing(): void
     {
         [, $claims] = $this->convertAndDecode(new IdToken());
