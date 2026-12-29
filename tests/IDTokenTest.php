@@ -102,7 +102,7 @@ class IDTokenTest extends TestCase
     {
         [$header, $claims] = $this->convertAndDecode(new IdToken());
 
-        $this->assertArrayNotHasKey('kid', $header);
+        $this->assertSame(['typ', 'alg'], array_keys($header));
         $this->assertArrayNotHasKey('nonce', $claims);
         $this->assertArrayNotHasKey('acr', $claims);
         $this->assertArrayNotHasKey('amr', $claims);

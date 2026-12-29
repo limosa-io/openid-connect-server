@@ -45,7 +45,6 @@ class IdToken
         // whole seconds: many clients only accept integers as exp and iat
         $token = $config->builder(ChainedFormatter::withUnixTimestampDates())
             ->issuedBy($this->getIssuer() ?? "none")
-            ->withHeader('sub', $this->getSubject())
             ->relatedTo($this->getSubject())
             ->permittedFor($this->getAudience())
             ->expiresAt($this->getExpiration())
