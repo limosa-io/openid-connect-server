@@ -61,6 +61,6 @@ class UserInfo
             )
         ));
 
-        return $response->withAddedHeader('Content-Type', 'application/json');
+        return $response->withHeader('Content-Type', 'application/json');
     }
 }
