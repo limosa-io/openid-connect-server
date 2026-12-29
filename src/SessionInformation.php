@@ -14,8 +14,8 @@ class SessionInformation
 
         $result = new self();
 
-        $result->setAzp($json->azp);
         $result->setAcr($json->acr);
+        $result->setAmr($json->amr);
         $result->setAzp($json->azp);
 
         return $result;
