@@ -100,8 +100,10 @@ class IDTokenTest extends TestCase
 
     public function testClaimsWithoutValueAreMissing(): void
     {
-        [, $claims] = $this->convertAndDecode(new IdToken());
+        [$header, $claims] = $this->convertAndDecode(new IdToken());
 
+        $this->assertArrayNotHasKey('kid', $header);
+        $this->assertArrayNotHasKey('nonce', $claims);
         $this->assertArrayNotHasKey('acr', $claims);
         $this->assertArrayNotHasKey('amr', $claims);
         $this->assertArrayNotHasKey('azp', $claims);

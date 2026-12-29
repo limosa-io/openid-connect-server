@@ -44,7 +44,6 @@ class IdToken
 
         // whole seconds: many clients only accept integers as exp and iat
         $token = $config->builder(ChainedFormatter::withUnixTimestampDates())
-            ->withHeader('kid', method_exists($privateKey, 'getKid') ? $privateKey->getKid() : null)
             ->issuedBy($this->getIssuer() ?? "none")
             ->withHeader('sub', $this->getSubject())
             ->relatedTo($this->getSubject())
@@ -52,8 +51,16 @@ class IdToken
             ->expiresAt($this->getExpiration())
             ->issuedAt($this->getIat())
             ->identifiedBy($this->identifier)
-            ->withClaim('auth_time', $this->getAuthTime()->getTimestamp())
-            ->withClaim('nonce', $this->getNonce());
+            ->withClaim('auth_time', $this->getAuthTime()->getTimestamp());
+
+        if (method_exists($privateKey, 'getKid') && $privateKey->getKid() !== null) {
+            $token = $token->withHeader('kid', $privateKey->getKid());
+        }
+
+        // only present if the client sent one in the authentication request
+        if ($this->getNonce() !== null) {
+            $token = $token->withClaim('nonce', $this->getNonce());
+        }
 
         if ($this->getAcr() !== null) {
             $token = $token->withClaim('acr', $this->getAcr());
