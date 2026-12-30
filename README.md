@@ -55,7 +55,7 @@ $grant = new \Idaas\OpenID\Grant\AuthCodeGrant(
     $authCodeRepository,
     $refreshTokenRepository,
     $claimRepository,
-    new \Idaas\OpenID\Session,
+    new \Idaas\OpenID\Session($authTime), // when the user logged in (\DateTimeInterface), see below
     new DateInterval('PT10M'), // authorization codes will expire after 10 minutes
     new DateInterval('PT10M') // ID Token will expire after 10 minutes
 );
@@ -76,6 +76,15 @@ $server->enableGrantType($refresh, new \DateInterval('PT1H'));
 The sixth server argument enables ID token responses. Custom responses must expose
 public `setIdToken($idToken)` and `getAccessToken()` methods. The grant checks
 these before exchanging an authorization code.
+
+## Time of the login
+
+The ID token tells the client when the user logged in (`auth_time`), and the client
+compares it with the `max_age` it asked for. The library doesn't know the login, so
+pass its time to `Idaas\OpenID\Session`, or implement `Idaas\OpenID\SessionInterface`.
+Without it `auth_time` is the time of the authorization request, and every
+authorization looks like a fresh login. Checking `max_age` and `prompt` of the
+authentication request before you complete it is up to the application.
 
 ## Refreshing requested claims
 
