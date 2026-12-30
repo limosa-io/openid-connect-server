@@ -6,6 +6,7 @@ use DateTimeImmutable;
 use Lcobucci\JWT\Signer\Rsa\Sha256;
 use League\OAuth2\Server\CryptKey;
 use Lcobucci\JWT\Configuration;
+use Lcobucci\JWT\Encoding\ChainedFormatter;
 use Lcobucci\JWT\Signer\Key\InMemory;
 
 class IdToken
@@ -41,7 +42,8 @@ class IdToken
             InMemory::plainText($privateKey->getKeyContents())
         );
 
-        $token = $config->builder()
+        // whole seconds: many clients only accept integers as exp and iat
+        $token = $config->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('kid', method_exists($privateKey, 'getKid') ? $privateKey->getKid() : null)
             ->issuedBy($this->getIssuer() ?? "none")
             ->withHeader('sub', $this->getSubject())
@@ -52,6 +54,19 @@ class IdToken
             ->identifiedBy($this->identifier)
             ->withClaim('auth_time', $this->getAuthTime()->getTimestamp())
             ->withClaim('nonce', $this->getNonce());
+
+        if ($this->getAcr() !== null) {
+            $token = $token->withClaim('acr', $this->getAcr());
+        }
+
+        // amr is an array of strings (OpenID Connect Core 1.0, section 2)
+        if (!empty($this->getAmr())) {
+            $token = $token->withClaim('amr', array_values((array) $this->getAmr()));
+        }
+
+        if ($this->getAzp() !== null) {
+            $token = $token->withClaim('azp', $this->getAzp());
+        }
 
         foreach ($this->extra as $key => $value) {
             $token = $token->withClaim($key, $value);
